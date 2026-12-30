@@ -4,11 +4,15 @@ import static com.linkedin.metadata.Constants.STRUCTURED_PROPERTIES_ASPECT_NAME;
 
 import com.linkedin.data.template.RecordTemplate;
 import com.linkedin.metadata.aspect.RetrieverContext;
+import com.linkedin.metadata.aspect.batch.ChangeMCP;
 import com.linkedin.metadata.aspect.hooks.AspectMigrationMutator;
 import com.linkedin.metadata.models.StructuredPropertyUtils;
 import com.linkedin.structured.AttributedPropertyValueArray;
 import com.linkedin.structured.StructuredProperties;
 import com.linkedin.structured.StructuredPropertyValueAssignment;
+import com.linkedin.util.Pair;
+import java.util.Collection;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.springframework.stereotype.Component;
@@ -41,6 +45,17 @@ public class StructuredPropertiesMigrationMutator extends AspectMigrationMutator
   @Override
   public boolean migratesWithEmptyPatch() {
     return true;
+  }
+
+  /**
+   * Leaves a write without the list as it is. A list made from it would hold only the values it
+   * sends, and {@code StructuredPropertiesSyncMutator}, which adds the list to every write, would
+   * take that for a request to drop those of other sources.
+   */
+  @Override
+  protected Stream<Pair<ChangeMCP, Boolean>> writeMutation(
+      @Nonnull Collection<ChangeMCP> changeMCPS, @Nonnull RetrieverContext retrieverContext) {
+    return changeMCPS.stream().map(item -> Pair.of(item, false));
   }
 
   @Nullable
