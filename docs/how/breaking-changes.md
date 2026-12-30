@@ -344,7 +344,7 @@ When a request meets a server error, a timeout, a dropped connection or a failed
 
 A new category, `STRUCTURED_PROPERTY_BY_SOURCE`, fires once for each source whose values for a structured property change. `STRUCTURED_PROPERTY` events still fire when the values that are shown change, but no longer when only their order does.
 
-**Action:** a consumer that handles every category now receives both for one write. Ignore the new category unless you need to know which source changed. See [Entity Change Event](../actions/events/entity-change-event.md).
+**Action:** a consumer that handles every category now receives both for one write. Ignore the new category unless you need to know which source changed. The Slack and Teams actions ignore it, so they still post one message for each change. See [Entity Change Event](../actions/events/entity-change-event.md).
 
 ### Patches clear leftover values of deleted structured properties ([#22287](https://github.com/datahub-project/datahub/pull/22287))
 
