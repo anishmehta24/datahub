@@ -35,6 +35,7 @@ import com.linkedin.metadata.entity.ebean.PlainAspectTableResolver;
 import com.linkedin.metadata.entity.ebean.batch.AspectsBatchImpl;
 import com.linkedin.metadata.entity.storage.PrimaryStorageResolver;
 import com.linkedin.metadata.event.EventProducer;
+import com.linkedin.metadata.models.StructuredPropertyUtils;
 import com.linkedin.metadata.models.registry.EntityRegistry;
 import com.linkedin.metadata.service.UpdateIndicesService;
 import com.linkedin.metadata.structuredproperties.hooks.StructuredPropertiesAssignmentMutator;
@@ -58,16 +59,17 @@ import io.ebean.Database;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 /**
- * The migration job rewrites a structuredProperties row by sending an empty patch. Through the real
- * write path, that migrates the row as stored, including values that reads hide.
+ * Writes to an asset's structured properties, through the real write path with the migration and
+ * the hook that keeps each source's values.
  */
-public class StructuredPropertiesEmptyPatchMigrationTest {
+public class StructuredPropertiesWritePathTest {
 
   private static final Urn DATASET =
       UrnUtils.getUrn("urn:li:dataset:(urn:li:dataPlatform:hive,migrated,PROD)");
@@ -85,6 +87,7 @@ public class StructuredPropertiesEmptyPatchMigrationTest {
     return new Object[][] {{true}, {false}};
   }
 
+  /** As sent by the migration job. Reads hide the values of a soft-deleted property. */
   @Test(dataProvider = "migrationEnabled")
   public void emptyPatchBackfillsEveryStoredValue(boolean migrationEnabled) {
     setUp(migrationEnabled);
@@ -111,8 +114,7 @@ public class StructuredPropertiesEmptyPatchMigrationTest {
             .setChangeType(ChangeType.PATCH)
             .setAspect(GenericRecordUtils.serializePatch(JsonNodeFactory.instance.arrayNode())));
 
-    EntityAspect row =
-        aspectDao.getAspect(opContext, DATASET.toString(), STRUCTURED_PROPERTIES_ASPECT_NAME, 0);
+    EntityAspect row = storedRow();
     Map<Urn, StructuredPropertyValueAssignment> stored =
         RecordUtils.toRecordTemplate(StructuredProperties.class, row.getMetadata())
             .getProperties()
@@ -135,8 +137,73 @@ public class StructuredPropertiesEmptyPatchMigrationTest {
         3L);
   }
 
+  @Test(dataProvider = "migrationEnabled")
+  public void retryKeepsAValueSetInTheUiSinceTheFirstAttempt(boolean migrationEnabled) {
+    setUp(migrationEnabled);
+    define(ACTIVE);
+    AspectsBatchImpl ingestion = batch(properties(assignment(ACTIVE, "90 days")));
+
+    ingest(ingestion);
+    ingest(properties(uiAssignment("30 days")));
+    ingest(ingestion);
+
+    assertKeepsBothAndShowsTheUiValue();
+  }
+
+  @Test(dataProvider = "migrationEnabled")
+  public void writeLabelledWithTheOldSchemaVersionKeepsAValueSetInTheUi(boolean migrationEnabled) {
+    setUp(migrationEnabled);
+    define(ACTIVE);
+    ingest(properties(uiAssignment("30 days")));
+
+    ingest(
+        properties(assignment(ACTIVE, "90 days"))
+            .setSystemMetadata(new SystemMetadata().setSchemaVersion(2L)));
+
+    assertKeepsBothAndShowsTheUiValue();
+    assertEquals(
+        RecordUtils.toRecordTemplate(SystemMetadata.class, storedRow().getSystemMetadata())
+            .getSchemaVersion(),
+        migrationEnabled ? 3L : 2L);
+  }
+
+  private void assertKeepsBothAndShowsTheUiValue() {
+    StructuredPropertyValueAssignment stored =
+        RecordUtils.toRecordTemplate(StructuredProperties.class, storedRow().getMetadata())
+            .getProperties()
+            .get(0);
+    assertEquals(stored.getValues(), assignment(ACTIVE, "30 days").getValues());
+    assertEquals(
+        stored.getAllAttributedValues().stream()
+            .map(AttributedPropertyValue::getValue)
+            .map(PrimitivePropertyValue::getString)
+            .toList(),
+        List.of("30 days", "90 days"));
+  }
+
+  private static StructuredPropertyValueAssignment uiAssignment(String value) {
+    return assignment(ACTIVE, value)
+        .setAttribution(
+            new MetadataAttribution()
+                .setSource(StructuredPropertyUtils.UI_SOURCE_URN)
+                .setActor(UrnUtils.getUrn("urn:li:corpuser:datahub"))
+                .setTime(1L));
+  }
+
+  private static MetadataChangeProposal properties(StructuredPropertyValueAssignment assignment) {
+    return proposal(
+        DATASET,
+        STRUCTURED_PROPERTIES_ASPECT_NAME,
+        new StructuredProperties()
+            .setProperties(new StructuredPropertyValueAssignmentArray(assignment)));
+  }
+
+  private EntityAspect storedRow() {
+    return aspectDao.getAspect(opContext, DATASET.toString(), STRUCTURED_PROPERTIES_ASPECT_NAME, 0);
+  }
+
   private void setUp(boolean migrationEnabled) {
-    server = EbeanTestUtils.createTestServer(getClass().getSimpleName() + "_" + migrationEnabled);
+    server = EbeanTestUtils.createTestServer(getClass().getSimpleName() + "_" + UUID.randomUUID());
     aspectDao =
         new EbeanAspectDao(
             PrimaryStorageResolver.forSingleEbeanDatabase(server),
@@ -266,14 +333,19 @@ public class StructuredPropertiesEmptyPatchMigrationTest {
   }
 
   private void ingest(MetadataChangeProposal mcp) {
-    entityService.ingestProposal(
-        opContext,
-        AspectsBatchImpl.builder()
-            .mcps(
-                List.of(mcp),
-                AuditStampUtils.createDefaultAuditStamp(),
-                opContext.getRetrieverContext())
-            .build(opContext),
-        false);
+    ingest(batch(mcp));
+  }
+
+  private void ingest(AspectsBatchImpl batch) {
+    entityService.ingestProposal(opContext, batch, false);
+  }
+
+  private AspectsBatchImpl batch(MetadataChangeProposal mcp) {
+    return AspectsBatchImpl.builder()
+        .mcps(
+            List.of(mcp),
+            AuditStampUtils.createDefaultAuditStamp(),
+            opContext.getRetrieverContext())
+        .build(opContext);
   }
 }

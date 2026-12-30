@@ -137,6 +137,10 @@ final class StructuredPropertiesPatchTranslator {
             value instanceof Map<?, ?> union && union.size() == 1
                 ? union.values().iterator().next()
                 : value;
+        if (member == null) {
+          throw new IllegalArgumentException(
+              "Null value in a patch of structured property " + assignment.get("propertyUrn"));
+        }
         items.put(
             StructuredPropertyUtils.getValueKey(member),
             attribution == null
