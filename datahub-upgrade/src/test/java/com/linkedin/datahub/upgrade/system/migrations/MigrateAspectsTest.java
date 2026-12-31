@@ -126,7 +126,7 @@ public class MigrateAspectsTest {
     AspectMigrationMutator patched = mutatorFor("structuredProperties", 1L, 2L);
     when(patched.migratesWithEmptyPatch()).thenReturn(true);
     AspectMigrationMutatorChain chain =
-        new AspectMigrationMutatorChain(List.of(patched, mutatorFor("corpUserKey", 1L, 2L)), true);
+        new AspectMigrationMutatorChain(List.of(patched, mutatorFor("corpUserKey", 1L, 2L)));
     SystemMetadata stored = SystemMetadataUtils.createDefaultSystemMetadata();
     stored.setVersion("7");
     stored.setRunId("stored-run");
