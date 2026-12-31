@@ -56,7 +56,7 @@ public class MigrateAspectsTest {
   @Test
   public void testDisabledFlagProducesNoSteps() {
     AspectMigrationMutator mutator = mutatorFor("testAspect", 1L, 2L);
-    AspectMigrationMutatorChain chain = new AspectMigrationMutatorChain(List.of(mutator), true);
+    AspectMigrationMutatorChain chain = new AspectMigrationMutatorChain(List.of(mutator));
 
     MigrateAspects upgrade =
         new MigrateAspects(
@@ -67,7 +67,7 @@ public class MigrateAspectsTest {
 
   @Test
   public void testEmptyChainProducesNoSteps() {
-    AspectMigrationMutatorChain emptyChain = new AspectMigrationMutatorChain(List.of(), true);
+    AspectMigrationMutatorChain emptyChain = new AspectMigrationMutatorChain(List.of());
 
     MigrateAspects upgrade =
         new MigrateAspects(
@@ -85,21 +85,9 @@ public class MigrateAspectsTest {
   }
 
   @Test
-  public void testDisabledChainWithMutatorsProducesNoSteps() {
-    AspectMigrationMutatorChain chain =
-        new AspectMigrationMutatorChain(List.of(mutatorFor("testAspect", 1L, 2L)), false);
-
-    MigrateAspects upgrade =
-        new MigrateAspects(
-            OP_CONTEXT, mockEntityService, mockAspectDao, chain, UPGRADE_VERSION, true, 100, 0, 0);
-
-    assertTrue(upgrade.steps().isEmpty());
-  }
-
-  @Test
   public void testEnabledChainWithMutatorsProducesTwoSteps() {
     AspectMigrationMutator mutator = mutatorFor("testAspect", 1L, 2L);
-    AspectMigrationMutatorChain chain = new AspectMigrationMutatorChain(List.of(mutator), true);
+    AspectMigrationMutatorChain chain = new AspectMigrationMutatorChain(List.of(mutator));
 
     MigrateAspects upgrade =
         new MigrateAspects(
@@ -111,7 +99,7 @@ public class MigrateAspectsTest {
 
   @Test
   public void testIdIsFullyQualifiedClassName() {
-    AspectMigrationMutatorChain chain = new AspectMigrationMutatorChain(List.of(), true);
+    AspectMigrationMutatorChain chain = new AspectMigrationMutatorChain(List.of());
 
     MigrateAspects upgrade =
         new MigrateAspects(
@@ -123,7 +111,7 @@ public class MigrateAspectsTest {
   @Test
   public void testStepIdEncodesUpgradeVersion() {
     AspectMigrationMutator mutatorV2 = mutatorFor("aspectA", 1L, 2L);
-    AspectMigrationMutatorChain chain = new AspectMigrationMutatorChain(List.of(mutatorV2), true);
+    AspectMigrationMutatorChain chain = new AspectMigrationMutatorChain(List.of(mutatorV2));
 
     MigrateAspects upgrade =
         new MigrateAspects(
