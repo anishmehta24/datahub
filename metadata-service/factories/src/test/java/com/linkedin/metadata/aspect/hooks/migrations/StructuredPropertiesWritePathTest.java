@@ -224,7 +224,7 @@ public class StructuredPropertiesWritePathTest {
 
     AspectMigrationMutatorChain chain =
         new AspectMigrationMutatorChain(
-            List.of(new StructuredPropertiesMigrationMutator()), migrationEnabled);
+            migrationEnabled ? List.of(new StructuredPropertiesMigrationMutator()) : List.of());
     chain.setConfig(
         AspectPluginConfig.builder()
             .className(AspectMigrationMutatorChain.class.getName())
